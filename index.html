@@ -2,55 +2,77 @@
 <html lang="tr">
 <head>
     <meta charset="UTF-8">
-    <title>Steam 5x Artwork Cropper</title>
-    <script src="https://unpkg.com/@ffmpeg/ffmpeg@0.11.6/dist/ffmpeg.min.js"></script>
+    <title>Steam 5x Artwork Tool</title>
     <style>
-        body { font-family: sans-serif; background: #1b2838; color: white; text-align: center; padding: 50px; }
-        .container { max-width: 800px; margin: auto; border: 1px dashed #66c0f4; padding: 20px; border-radius: 10px; }
-        input { margin: 20px 0; }
-        #status { color: #66c0f4; font-weight: bold; margin: 10px; }
-        .download-area { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 20px; }
-        .download-link { background: #66c0f4; color: white; padding: 10px; text-decoration: none; border-radius: 5px; font-size: 14px; }
+        body { background: #1b2838; color: white; font-family: sans-serif; text-align: center; padding: 50px; }
+        .box { border: 2px dashed #66c0f4; padding: 30px; margin: auto; max-width: 600px; border-radius: 10px; }
+        .btn { background: #66c0f4; color: #fff; padding: 12px 20px; text-decoration: none; display: inline-block; margin: 10px; border-radius: 5px; font-weight: bold; transition: 0.3s; }
+        .btn:hover { background: #1274a1; }
+        #status { margin: 20px; color: #5c7e10; }
+        canvas { display: none; }
+        img { max-width: 100px; display: block; margin: 5px auto; border: 1px solid #444; }
+        .part-container { display: inline-block; margin: 5px; }
     </style>
 </head>
 <body>
-<div class="container">
-    <h2>Steam 5 Parça GIF Kesici</h2>
-    <p>GIF'i seçin, 506px genişliğinde 5 eşit parçaya bölelim.</p>
-    <input type="file" id="uploader" accept="image/gif">
-    <div id="status"></div>
-    <div id="links" class="download-area"></div>
-</div>
-<script>
-    const { createFFmpeg, fetchFile } = FFmpeg;
-    const ffmpeg = createFFmpeg({ 
-        corePath: 'https://unpkg.com/@ffmpeg/core@0.11.0/dist/ffmpeg-core.js',
-        log: true 
-    });
-    const uploader = document.getElementById('uploader');
-    const status = document.getElementById('status');
-    const linksArea = document.getElementById('links');
+    <div class="box">
+        <h2>Steam 5 Parça Kesici</h2>
+        <p>Resmi seçin, tam ölçülerde 5 parçaya bölelim.</p>
+        <input type="file" id="input" accept="image/*">
+        <div id="status"></div>
+        <div id="result"></div>
+    </div>
 
-    uploader.addEventListener('change', async (e) => {
-        const file = e.target.files[0];
-        if (!file) return;
-        status.innerText = "Sistem hazırlanıyor...";
-        if (!ffmpeg.isLoaded()) await ffmpeg.load();
-        status.innerText = "GIF işleniyor, lütfen bekleyin...";
-        linksArea.innerHTML = "";
-        const name = 'input.gif';
-        ffmpeg.FS('writeFile', name, await fetchFile(file));
-        for (let i = 0; i < 5; i++) {
-            const outputName = `part_${i + 1}.gif`;
-            await ffmpeg.run('-i', name, '-vf', `scale=506:-1,crop=506:ih/5:0:ih/5*${i}`, '-f', 'gif', outputName);
-            const data = ffmpeg.FS('readFile', outputName);
-            const url = URL.createObjectURL(new Blob([data.buffer], { type: 'image/gif' }));
-            const a = document.createElement('a');
-            a.href = url; a.download = outputName; a.className = 'download-link'; a.innerText = `Parça ${i + 1} İndir`;
-            linksArea.appendChild(a);
-        }
-        status.innerText = "Tamamlandı! Parçaları indirebilirsin.";
-    });
-</script>
+    <script>
+        const input = document.getElementById('input');
+        const result = document.getElementById('result');
+        const status = document.getElementById('status');
+
+        input.onchange = function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            status.innerText = "İşleniyor...";
+            const img = new Image();
+            
+            img.onload = function() {
+                result.innerHTML = '';
+                // Steam için ideal genişlik 506px
+                const targetWidth = 506;
+                const scaleFactor = targetWidth / img.width;
+                const targetHeight = img.height * scaleFactor;
+                const pieceHeight = targetHeight / 5;
+
+                for (let i = 0; i < 5; i++) {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = targetWidth;
+                    canvas.height = pieceHeight;
+                    const ctx = canvas.getContext('2d');
+                    
+                    // Boyutlandırma ve Kesme işlemi
+                    ctx.drawImage(img, 0, (i * (img.height / 5)), img.width, (img.height / 5), 0, 0, targetWidth, pieceHeight);
+                    
+                    const dataUrl = canvas.toDataURL('image/png');
+                    const container = document.createElement('div');
+                    container.className = 'part-container';
+                    
+                    const preview = new Image();
+                    preview.src = dataUrl;
+                    
+                    const link = document.createElement('a');
+                    link.className = 'btn';
+                    link.download = `steam_artwork_part_${i+1}.png`;
+                    link.href = dataUrl;
+                    link.innerText = `${i+1}. Parçayı İndir`;
+                    
+                    container.appendChild(preview);
+                    container.appendChild(link);
+                    result.appendChild(container);
+                }
+                status.innerText = "İşlem Tamam! Parçaları sırasıyla indirebilirsin.";
+            };
+            img.src = URL.createObjectURL(file);
+        };
+    </script>
 </body>
 </html>
